@@ -1,18 +1,171 @@
 .control {
-  display: grid;
-  gap: 5px;
   min-width: 120px;
 }
 
-.control span {
-  color: var(--text-secondary);
-  font-size: 10px;
+.trigger {
+  display: grid;
+  grid-template-areas:
+    'label chevron'
+    'value chevron';
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  width: 100%;
+  min-height: 52px;
+  padding: 6px 11px 6px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+  color: var(--text-primary);
+  cursor: pointer;
+  text-align: left;
+  background: var(--surface-elevated);
+  transition:
+    border-color var(--motion-fast) ease,
+    background var(--motion-fast) ease,
+    box-shadow var(--motion-fast) ease;
 }
 
-.select {
-  height: 40px;
-  padding: 0 12px;
-  border: 1px solid var(--border);
+.trigger:hover:not(:disabled) {
+  border-color: color-mix(in srgb, var(--color-primary) 42%, var(--border));
+  background: color-mix(in srgb, var(--surface-control) 76%, var(--surface-elevated));
+}
+
+.trigger[aria-expanded='true'] {
+  border-color: color-mix(in srgb, var(--color-primary) 62%, var(--border));
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-primary) 14%, transparent);
+}
+
+.trigger:disabled {
+  cursor: not-allowed;
+  opacity: 0.56;
+}
+
+.label {
+  grid-area: label;
+  overflow: hidden;
+  color: var(--text-secondary);
+  font-size: 10px;
+  line-height: 1.25;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.value {
+  grid-area: value;
+  overflow: hidden;
+  min-width: 0;
+  font-size: 12px;
+  font-weight: 750;
+  line-height: 1.35;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.chevron {
+  grid-area: chevron;
+  margin-left: 10px;
+  color: var(--text-secondary);
+  transition: transform var(--motion-fast) ease;
+}
+
+.chevronOpen {
+  transform: rotate(180deg);
+}
+
+.compact .trigger {
+  display: flex;
+  min-height: 38px;
+  padding: 0 10px 0 12px;
   border-radius: 11px;
-  background: var(--surface-elevated);
+}
+
+.compact .value {
+  flex: 1;
+}
+
+.menu {
+  position: fixed;
+  z-index: 1000;
+  width: max-content;
+  max-width: calc(100vw - 16px);
+  margin: 0;
+  padding: 6px;
+  overflow: auto;
+  overscroll-behavior: contain;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  list-style: none;
+  background: color-mix(in srgb, var(--surface) 96%, transparent);
+  box-shadow: var(--overlay-shadow);
+  backdrop-filter: blur(18px);
+  animation: select-menu-in var(--motion-fast) ease both;
+}
+
+.menu[data-placement='top'] {
+  transform-origin: bottom center;
+}
+
+.menu[data-placement='bottom'] {
+  transform-origin: top center;
+}
+
+.option {
+  display: grid;
+  grid-template-columns: 20px minmax(0, 1fr);
+  align-items: center;
+  width: 100%;
+  min-height: 38px;
+  padding: 7px 10px 7px 6px;
+  border: 0;
+  border-radius: 10px;
+  color: var(--text-primary);
+  cursor: pointer;
+  font-size: 12px;
+  font-weight: 650;
+  text-align: left;
+  white-space: nowrap;
+  background: transparent;
+}
+
+.optionActive:not(.optionSelected) {
+  background: var(--surface-control);
+}
+
+.optionSelected {
+  color: #fff;
+  background: linear-gradient(135deg, var(--color-primary), var(--color-primary-strong));
+}
+
+.option:disabled {
+  cursor: not-allowed;
+  opacity: 0.5;
+}
+
+.checkmark {
+  color: currentColor;
+  font-size: 15px;
+  font-weight: 800;
+  line-height: 1;
+  text-align: center;
+}
+
+@keyframes select-menu-in {
+  from {
+    opacity: 0;
+    transform: translateY(-3px) scale(0.985);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .menu {
+    animation: none;
+  }
+
+  .chevron {
+    transition: none;
+  }
 }

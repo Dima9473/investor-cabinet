@@ -8,7 +8,7 @@ export type Money = {
 
 export type ApiMeta = {
   generatedAt: string;
-  source: BankName | 'demo';
+  source: BankName | 'demo' | 'cbr';
 };
 
 export type ApiEnvelope<T> = {
@@ -16,7 +16,7 @@ export type ApiEnvelope<T> = {
   meta: ApiMeta;
 };
 
-export type AccountType = 'broker' | 'iis' | 'invest-box' | 'unknown';
+export type AccountType = 'broker' | 'iis' | 'invest-box' | 'smart' | 'unknown';
 export type AccountStatus = 'open' | 'closed' | 'unknown';
 
 export type InvestorAccount = {
@@ -34,6 +34,14 @@ export type AccountsData = {
   accounts: InvestorAccount[];
 };
 
+export type AccountSelection =
+  | { accountId: string }
+  | { scope: 'all' };
+
+export type AccountScopeData =
+  | { accountId: string; accountIds: string[]; scope: 'account' }
+  | { accountIds: string[]; scope: 'all' };
+
 export type InstrumentKind =
   | 'share'
   | 'bond'
@@ -43,6 +51,7 @@ export type InstrumentKind =
   | 'other';
 
 export type PortfolioPosition = {
+  accountIds: string[];
   averagePrice?: Money;
   currentPrice: Money;
   expectedYield: Money;
@@ -63,8 +72,7 @@ export type AllocationItem = {
   value: Money;
 };
 
-export type PortfolioData = {
-  accountId: string;
+export type PortfolioData = AccountScopeData & {
   allocation: AllocationItem[];
   asOf: string;
   availableCash: Money[];
@@ -91,6 +99,7 @@ export type OperationType =
 export type OperationStatus = 'done' | 'pending' | 'cancelled' | 'unknown';
 
 export type InvestorOperation = {
+  accountId?: string;
   description: string;
   figi?: string;
   id: string;
@@ -107,15 +116,13 @@ export type InvestorOperation = {
   type: OperationType;
 };
 
-export type OperationsData = {
-  accountId: string;
+export type OperationsData = AccountScopeData & {
   hasNext: boolean;
   items: InvestorOperation[];
   nextCursor: string | null;
 };
 
-export type OperationsRequest = {
-  accountId: string;
+export type OperationsRequest = AccountSelection & {
   cursor?: string;
   from?: string;
   limit?: number;
@@ -136,8 +143,21 @@ export type IncomePoint = {
   period: string;
 };
 
-export type AnalyticsData = {
-  accountId: string;
+type PeriodIncomeBase = {
+  estimated: true;
+  from: string;
+  methodology: 'operations-reconstruction';
+  returnPercent: number | null;
+  to: string;
+  warnings: string[];
+};
+
+export type PeriodIncome = PeriodIncomeBase & (
+  | { status: 'calculated'; amount: Money; deposits: Money; endValue: Money; startValue: Money; withdrawals: Money }
+  | { status: 'unavailable'; amount: null; deposits: null; endValue: null; startValue: null; withdrawals: null }
+);
+
+export type AnalyticsData = AccountScopeData & {
   asOf: string;
   baseCurrency: string;
   contribution: Array<{
@@ -146,6 +166,7 @@ export type AnalyticsData = {
     percent: number;
   }>;
   income: IncomePoint[];
+  periodIncome?: PeriodIncome;
   performance: PerformancePoint[];
   quality: {
     coveragePercent: number;
@@ -161,9 +182,11 @@ export type AnalyticsData = {
   };
 };
 
-export type AnalyticsRequest = {
-  accountId: string;
+export type AnalyticsRequest = AccountSelection & {
   from?: string;
+  period?: 'all';
   interval?: 'day' | 'week' | 'month';
   to?: string;
 };
+
+export type PortfolioRequest = AccountSelection;

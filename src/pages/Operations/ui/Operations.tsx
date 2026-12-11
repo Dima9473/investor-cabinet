@@ -16,10 +16,19 @@ import {
 import { Card } from 'shared/ui/Card';
 import { EmptyState } from 'shared/ui/EmptyState';
 import { Icon } from 'shared/ui/Icon';
+import { Select } from 'shared/ui/Select';
 import { Skeleton } from 'shared/ui/Skeleton';
 import { OperationList, OperationsTable } from 'entities/operation/ui';
 
 const toInputDate = (date: Date) => date.toISOString().slice(0, 10);
+
+const neutralizeSpreadsheetFormula = (value: string) => (
+  /^[=+\-@\t\r]/.test(value) ? `'${value}` : value
+);
+
+const escapeCsvCell = (value: string) => (
+  `"${value.replace(/"/g, '""')}"`
+);
 
 const defaultFrom = () => {
   const date = new Date();
@@ -27,19 +36,29 @@ const defaultFrom = () => {
   return toInputDate(date);
 };
 
-const operationTypeOptions: Array<{ label: string; value: '' | OperationType }> = [
-  { label: 'Все операции', value: '' },
-  { label: 'Покупки', value: 'buy' },
-  { label: 'Продажи', value: 'sell' },
-  { label: 'Дивиденды', value: 'dividend' },
-  { label: 'Купоны', value: 'coupon' },
-  { label: 'Комиссии', value: 'fee' },
-  { label: 'Налоги', value: 'tax' },
+const operationTypeOptions: Array<{
+  id: '' | OperationType;
+  name: string;
+  option: '' | OperationType;
+}> = [
+  { id: '', name: 'Все операции', option: '' },
+  { id: 'buy', name: 'Покупки', option: 'buy' },
+  { id: 'sell', name: 'Продажи', option: 'sell' },
+  { id: 'dividend', name: 'Дивиденды', option: 'dividend' },
+  { id: 'coupon', name: 'Купоны', option: 'coupon' },
+  { id: 'fee', name: 'Комиссии', option: 'fee' },
+  { id: 'tax', name: 'Налоги', option: 'tax' },
 ];
 
 export const Operations = () => {
-  const { account, accountId, accountsError, accountsLoading, refetchAccounts } =
-    useInvestorLayout();
+  const {
+    accountId,
+    accountSelection,
+    accounts,
+    accountsError,
+    accountsLoading,
+    refetchAccounts,
+  } = useInvestorLayout();
   const [from, setFrom] = useState(defaultFrom);
   const [to, setTo] = useState(() => toInputDate(new Date()));
   const [type, setType] = useState<'' | OperationType>('');
@@ -57,9 +76,9 @@ export const Operations = () => {
   };
   const request = useMemo<OperationsRequest | undefined>(
     () =>
-      accountId
+      accountSelection
         ? {
-            accountId,
+            ...accountSelection,
             cursor,
             from: from ? `${from}T00:00:00.000Z` : undefined,
             limit: 20,
@@ -67,7 +86,7 @@ export const Operations = () => {
             types: type ? [type] : undefined,
           }
         : undefined,
-    [accountId, cursor, from, to, type],
+    [accountSelection, cursor, from, to, type],
   );
   const query = useInvestorOperations(request);
 
@@ -96,7 +115,7 @@ export const Operations = () => {
   }
 
   const data = query.data?.data;
-  if (!account || !data) {
+  if (!accountSelection || !data) {
     return (
       <Card className="page-state-card">
         <EmptyState
@@ -107,6 +126,12 @@ export const Operations = () => {
       </Card>
     );
   }
+
+  const account = data.scope === 'account'
+    ? accounts.find((item) => item.id === data.accountId)
+    : undefined;
+  const accountName = account?.name ?? 'Все счета';
+  const accountNames = Object.fromEntries(accounts.map((item) => [item.id, item.name]));
 
   type CurrencyTotals = Record<string, bigint>;
   const addAmount = (totals: CurrencyTotals, currency: string, amount: bigint) => {
@@ -152,19 +177,22 @@ export const Operations = () => {
 
   const handleExport = () => {
     const rows = [
-      ['Дата', 'Тип', 'Инструмент', 'Описание', 'Сумма', 'Валюта'],
+      ['Дата', 'Тип', 'Инструмент', 'Описание', 'Счёт', 'Сумма', 'Валюта'],
       ...data.items.map((operation) => [
         operation.occurredAt,
         operation.type,
-        operation.instrumentName ?? '',
-        operation.description,
+        neutralizeSpreadsheetFormula(operation.instrumentName ?? ''),
+        neutralizeSpreadsheetFormula(operation.description),
+        neutralizeSpreadsheetFormula(
+          operation.accountId ? accountNames[operation.accountId] ?? accountName : accountName,
+        ),
         moneyToDecimalString(operation.payment),
         operation.payment.currency,
       ]),
     ];
     const csv = rows
       .map((row) =>
-        row.map((cell) => `"${cell.replace(/"/g, '""')}"`).join(';'),
+        row.map(escapeCsvCell).join(';'),
       )
       .join('\r\n');
     const link = document.createElement('a');
@@ -203,23 +231,16 @@ export const Operations = () => {
             value={to}
           />
         </label>
-        <label className="field-control field-control--select">
-          <span>Тип операции</span>
-          <select
-            onChange={(event) => {
-              resetPagination();
-              setType(event.target.value as '' | OperationType);
-            }}
-            value={type}
-          >
-            {operationTypeOptions.map((option) => (
-              <option key={option.value} value={option.value}>
-                {option.label}
-              </option>
-            ))}
-          </select>
-          <Icon name="chevronDown" size={16} />
-        </label>
+        <Select
+          className="field-control field-control--select"
+          label="Тип операции"
+          onChange={(value) => {
+            resetPagination();
+            setType(value ?? '');
+          }}
+          options={operationTypeOptions}
+          value={type}
+        />
       </Card>
 
       <section className="kpi-grid kpi-grid--three">
@@ -253,7 +274,7 @@ export const Operations = () => {
           </div>
           <button
             className="button button--secondary button--compact"
-            disabled={data.items.length === 0}
+            disabled={data.items.length === 0 || query.isPlaceholderData}
             onClick={handleExport}
             type="button"
           >
@@ -264,10 +285,17 @@ export const Operations = () => {
         {data.items.length > 0 ? (
           <>
             <div className="desktop-only">
-              <OperationsTable accountName={account.name} items={data.items} />
+              <OperationsTable
+                accountName={accountName}
+                accountNames={accountNames}
+                items={data.items}
+              />
             </div>
             <div className="mobile-only">
-              <OperationList items={data.items} />
+              <OperationList
+                accountNames={account ? undefined : accountNames}
+                items={data.items}
+              />
             </div>
           </>
         ) : (
@@ -282,7 +310,7 @@ export const Operations = () => {
           <button
             aria-label="Предыдущая страница"
             className="icon-button"
-            disabled={!cursor}
+            disabled={!cursor || query.isFetching}
             onClick={() => {
               const previous = cursorHistory.at(-1);
               setCursor(previous);
@@ -295,7 +323,7 @@ export const Operations = () => {
           <button
             aria-label="Следующая страница"
             className="icon-button"
-            disabled={!data.hasNext || !data.nextCursor}
+            disabled={!data.hasNext || !data.nextCursor || query.isFetching}
             onClick={() => {
               setCursorHistory((history) => [...history, cursor]);
               setCursor(data.nextCursor ?? undefined);

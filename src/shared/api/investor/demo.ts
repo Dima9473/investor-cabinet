@@ -7,9 +7,11 @@ import {
   OperationsData,
   OperationsRequest,
   PortfolioData,
+  PortfolioRequest,
 } from './types';
 
-const demoAccountIds = new Set(['main-broker-account', 'iis-account']);
+const demoAccountIdList = ['main-broker-account', 'iis-account', 'smart-account'];
+const demoAccountIds = new Set(demoAccountIdList);
 
 const assertDemoAccount = (accountId: string) => {
   if (!demoAccountIds.has(accountId)) {
@@ -22,6 +24,27 @@ const money = (units: string, currency = 'rub', nano = 0): Money => ({
   nano,
   units,
 });
+
+const scaleMoney = (value: Money, multiplier: number): Money => {
+  const totalNano = (BigInt(value.units) * 1_000_000_000n + BigInt(value.nano))
+    * BigInt(multiplier);
+
+  return money(
+    String(totalNano / 1_000_000_000n),
+    value.currency,
+    Number(totalNano % 1_000_000_000n),
+  );
+};
+
+const demoScope = (request: PortfolioRequest) => (
+  'scope' in request
+    ? { accountIds: demoAccountIdList, scope: 'all' as const }
+    : {
+        accountId: request.accountId,
+        accountIds: [request.accountId],
+        scope: 'account' as const,
+      }
+);
 
 const meta = () => ({
   generatedAt: new Date().toISOString(),
@@ -45,12 +68,19 @@ export const demoAccounts = (): ApiEnvelope<AccountsData> => ({
         status: 'open',
         type: 'iis',
       },
+      {
+        id: 'smart-account',
+        name: 'Смарт-счёт',
+        openedAt: '2026-04-12T00:00:00.000Z',
+        status: 'open',
+        type: 'smart',
+      },
     ],
   },
   meta: meta(),
 });
 
-const positions: PortfolioData['positions'] = [
+const positions: Array<Omit<PortfolioData['positions'][number], 'accountIds'>> = [
   {
     averagePrice: money('5847'),
     currentPrice: money('6924'),
@@ -130,27 +160,37 @@ const positions: PortfolioData['positions'] = [
   },
 ];
 
-export const demoPortfolio = (accountId: string): ApiEnvelope<PortfolioData> => {
-  assertDemoAccount(accountId);
+export const demoPortfolio = (request: PortfolioRequest): ApiEnvelope<PortfolioData> => {
+  if ('accountId' in request) {
+    assertDemoAccount(request.accountId);
+  }
+
+  const multiplier = 'scope' in request ? demoAccountIdList.length : 1;
   return {
     data: {
-      accountId,
+      ...demoScope(request),
       allocation: [
-        { kind: 'share', percent: 60, value: money('770712') },
-        { kind: 'bond', percent: 25, value: money('321130') },
-        { kind: 'currency', percent: 15, value: money('192678') },
+        { kind: 'share', percent: 60, value: scaleMoney(money('770712'), multiplier) },
+        { kind: 'bond', percent: 25, value: scaleMoney(money('321130'), multiplier) },
+        { kind: 'currency', percent: 15, value: scaleMoney(money('192678'), multiplier) },
       ],
       asOf: new Date().toISOString(),
       availableCash: [
-        money('182430', 'rub', 200_000_000),
-        money('1240', 'usd'),
+        scaleMoney(money('182430', 'rub', 200_000_000), multiplier),
+        scaleMoney(money('1240', 'usd'), multiplier),
       ],
-      blockedCash: [money('8200')],
+      blockedCash: [scaleMoney(money('8200'), multiplier)],
       baseCurrency: 'rub',
-      expectedYield: money('214380'),
+      expectedYield: scaleMoney(money('214380'), multiplier),
       expectedYieldPercent: 20.02,
-      positions,
-      totalValue: money('1284520', 'rub', 540_000_000),
+      positions: positions.map((position) => ({
+        ...position,
+        accountIds: 'scope' in request ? demoAccountIdList : [request.accountId],
+        expectedYield: scaleMoney(position.expectedYield, multiplier),
+        quantity: String(Number(position.quantity) * multiplier),
+        value: scaleMoney(position.value, multiplier),
+      })),
+      totalValue: scaleMoney(money('1284520', 'rub', 540_000_000), multiplier),
     },
     meta: meta(),
   };
@@ -229,16 +269,30 @@ const operationItems: OperationsData['items'] = [
 export const demoOperations = (
   request: OperationsRequest,
 ): ApiEnvelope<OperationsData> => {
-  assertDemoAccount(request.accountId);
+  if ('accountId' in request) {
+    assertDemoAccount(request.accountId);
+  }
+
+  const accountIds = 'scope' in request ? demoAccountIdList : [request.accountId];
+  const scopedItems = accountIds.flatMap((accountId) => operationItems.map((item) => ({
+    ...item,
+    accountId,
+    id: accountIds.length > 1 ? `${accountId}:${item.id}` : item.id,
+  })));
   const byType = request.types?.length
-    ? operationItems.filter((item) => request.types?.includes(item.type))
-    : operationItems;
+    ? scopedItems.filter((item) => request.types?.includes(item.type))
+    : scopedItems;
   const from = request.from ? new Date(request.from).getTime() : Number.NEGATIVE_INFINITY;
   const to = request.to ? new Date(request.to).getTime() : Number.POSITIVE_INFINITY;
-  const filtered = byType.filter((item) => {
-    const occurredAt = new Date(item.occurredAt).getTime();
-    return occurredAt >= from && occurredAt <= to;
-  });
+  const filtered = byType
+    .filter((item) => {
+      const occurredAt = new Date(item.occurredAt).getTime();
+      return occurredAt >= from && occurredAt <= to;
+    })
+    .sort((left, right) => (
+      Date.parse(right.occurredAt) - Date.parse(left.occurredAt)
+      || left.id.localeCompare(right.id)
+    ));
   const offset = request.cursor ? Number(request.cursor) : 0;
   const limit = Math.min(Math.max(request.limit ?? 20, 1), 100);
   const items = filtered.slice(offset, offset + limit);
@@ -246,7 +300,7 @@ export const demoOperations = (
 
   return {
     data: {
-      accountId: request.accountId,
+      ...demoScope(request),
       hasNext: nextOffset < filtered.length,
       items,
       nextCursor: nextOffset < filtered.length ? String(nextOffset) : null,
@@ -263,44 +317,90 @@ const values = [
 export const demoAnalytics = (
   request: AnalyticsRequest,
 ): ApiEnvelope<AnalyticsData> => {
-  assertDemoAccount(request.accountId);
+  if ('accountId' in request) {
+    assertDemoAccount(request.accountId);
+  }
+
+  if (request.period === 'all') {
+    const accounts = demoAccounts().data.accounts.filter((account) => 'scope' in request || account.id === request.accountId);
+    request = { ...request, from: accounts.map((account) => account.openedAt!).sort()[0], to: request.to ?? new Date().toISOString() };
+  }
+  const multiplier = 'scope' in request ? demoAccountIdList.length : 1;
   const from = request.from ? new Date(request.from).getTime() : Number.NEGATIVE_INFINITY;
   const to = request.to ? new Date(request.to).getTime() : Number.POSITIVE_INFINITY;
-  const performance = values
-    .map((value, index) => ({
-      absoluteReturn: money(String(value - values[0])),
-      at: new Date(Date.UTC(2026, 8, 7 + index)).toISOString(),
-      returnPercent: ((value - values[0]) / values[0]) * 100,
-      value: money(String(value)),
-    }))
+  const observations = values
+    .map((value, index) => ({ value, at: new Date(Date.UTC(2026, 8, 7 + index)).toISOString() }))
     .filter((point) => {
       const at = new Date(point.at).getTime();
       return at >= from && at <= to;
     });
+  const origin = observations[0]?.value ?? 1;
+  const performance = observations.map((point) => ({
+    ...point,
+    absoluteReturn: scaleMoney(money(String(point.value - origin)), multiplier),
+    returnPercent: ((point.value - origin) / origin) * 100,
+    value: scaleMoney(money(String(point.value)), multiplier),
+  }));
+  const payments = demoOperations({ ...request, limit: 100, types: ['dividend', 'coupon'] }).data.items;
+  const incomeByMonth = new Map<string, { dividends: bigint; coupons: bigint }>();
+  for (const item of payments) {
+    const month = new Date(Date.parse(item.occurredAt) + 3 * 3_600_000).toISOString().slice(0, 7);
+    const current = incomeByMonth.get(month) ?? { dividends: 0n, coupons: 0n };
+    const amount = BigInt(item.payment.units) * 1_000_000_000n + BigInt(item.payment.nano);
+    if (item.type === 'dividend') {
+      current.dividends += amount;
+    } else if (item.type === 'coupon') {
+      current.coupons += amount;
+    }
+    incomeByMonth.set(month, current);
+  }
+  const fromNano = (amount: bigint) => money(String(amount / 1_000_000_000n), 'rub', Number(amount % 1_000_000_000n));
 
   return {
     data: {
-      accountId: request.accountId,
+      ...demoScope(request),
       asOf: new Date().toISOString(),
       baseCurrency: 'rub',
     contribution: [
-      { amount: money('62480'), kind: 'share', percent: 74 },
-      { amount: money('15920'), kind: 'bond', percent: 19 },
-      { amount: money('5920'), kind: 'currency', percent: 7 },
+      { amount: scaleMoney(money('62480'), multiplier), kind: 'share', percent: 74 },
+      { amount: scaleMoney(money('15920'), multiplier), kind: 'bond', percent: 19 },
+      { amount: scaleMoney(money('5920'), multiplier), kind: 'currency', percent: 7 },
     ],
-    income: [
-      { coupons: money('2100'), dividends: money('2100'), period: '2026-04' },
-      { coupons: money('3500'), dividends: money('6600'), period: '2026-05' },
-      { coupons: money('3400'), dividends: money('2900'), period: '2026-06' },
-      { coupons: money('4800'), dividends: money('9600'), period: '2026-07' },
-      { coupons: money('3100'), dividends: money('4900'), period: '2026-08' },
-      { coupons: money('3930'), dividends: money('7970'), period: '2026-09' },
-    ],
+    income: [...incomeByMonth.entries()].sort(([a], [b]) => a.localeCompare(b)).map(([period, amount]) => ({
+      period, dividends: fromNano(amount.dividends), coupons: fromNano(amount.coupons),
+    })),
       performance,
+      periodIncome: performance.length > 1 ? {
+        amount: performance.at(-1)!.absoluteReturn,
+        deposits: money('0'),
+        endValue: performance.at(-1)!.value,
+        estimated: true,
+        from: observations[0].at,
+        methodology: 'operations-reconstruction',
+        returnPercent: null,
+        startValue: performance[0].value,
+        status: 'calculated',
+        to: observations.at(-1)!.at,
+        warnings: ['Демонстрационные данные для просмотра карточки. Это не расчёт по реальным счетам или банковской истории.'],
+        withdrawals: money('0'),
+      } : {
+        amount: null,
+        deposits: null,
+        endValue: null,
+        estimated: true,
+        from: request.from ?? new Date().toISOString(),
+        methodology: 'operations-reconstruction',
+        returnPercent: null,
+        startValue: null,
+        status: 'unavailable',
+        to: request.to ?? new Date().toISOString(),
+        warnings: ['За выбранный период нет достаточной демонстрационной истории.'],
+        withdrawals: null,
+      },
     quality: {
       coveragePercent: 100,
-      estimated: true,
-      methodology: 'current-holdings-backcast',
+      estimated: performance.length > 0,
+      methodology: performance.length > 0 ? 'current-holdings-backcast' : 'unavailable',
       warnings: ['Результат не учитывает изменение количества позиций внутри периода.'],
     },
     risk: {

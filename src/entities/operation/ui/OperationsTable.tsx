@@ -9,10 +9,11 @@ import { operationTypeLabel } from './operationMetadata';
 
 type OperationsTableProps = {
   accountName: string;
+  accountNames?: Record<string, string>;
   items: InvestorOperation[];
 };
 
-export const OperationsTable = ({ accountName, items }: OperationsTableProps) => (
+export const OperationsTable = ({ accountName, accountNames, items }: OperationsTableProps) => (
   <div className="data-table data-table--operations" role="table">
     <div className="data-table__row data-table__row--head" role="row">
       <span role="columnheader">Дата</span>
@@ -32,7 +33,11 @@ export const OperationsTable = ({ accountName, items }: OperationsTableProps) =>
             {operationTypeLabel[operation.type]}
           </span>
           <span role="cell">{operation.instrumentName ?? '—'}</span>
-          <span role="cell">{accountName}</span>
+          <span role="cell">
+            {operation.accountId
+              ? accountNames?.[operation.accountId] ?? accountName
+              : accountName}
+          </span>
           <strong className={amountClassName(amount)} role="cell">
             {formatMoney(operation.payment)}
           </strong>

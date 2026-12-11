@@ -1,10 +1,11 @@
 import { useOutletContext } from 'react-router';
 
-import { InvestorAccount } from 'shared/api/investor';
+import { AccountSelection, InvestorAccount } from 'shared/api/investor';
 
 export type InvestorOutletContext = {
   account?: InvestorAccount;
   accountId?: string;
+  accountSelection?: AccountSelection;
   accounts: InvestorAccount[];
   accountsError: Error | null;
   accountsLoading: boolean;

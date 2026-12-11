@@ -1,19 +1,28 @@
-import { useQuery } from '@tanstack/react-query';
+import { keepPreviousData, useQuery } from '@tanstack/react-query';
 
 import { investorApi } from './client';
 
-import { AnalyticsRequest, BankName, OperationsRequest } from './types';
+import {
+  AnalyticsRequest,
+  BankName,
+  OperationsRequest,
+  PortfolioRequest,
+} from './types';
 
 const DEFAULT_BANK: BankName = 't-bank';
 
 export const investorQueryKeys = {
-  accounts: (bankName: BankName) => ['investor', bankName, 'accounts'] as const,
+  all: (bankName: BankName) => ['investor', bankName] as const,
+  accounts: (bankName: BankName) => [
+    ...investorQueryKeys.all(bankName),
+    'accounts',
+  ] as const,
   analytics: (bankName: BankName, request: AnalyticsRequest) =>
-    ['investor', bankName, 'analytics', request] as const,
+    [...investorQueryKeys.all(bankName), 'analytics', request] as const,
   operations: (bankName: BankName, request?: OperationsRequest) =>
-    ['investor', bankName, 'operations', request] as const,
-  portfolio: (bankName: BankName, accountId?: string) =>
-    ['investor', bankName, 'portfolio', accountId] as const,
+    [...investorQueryKeys.all(bankName), 'operations', request] as const,
+  portfolio: (bankName: BankName, request?: PortfolioRequest) =>
+    [...investorQueryKeys.all(bankName), 'portfolio', request] as const,
 };
 
 export const useInvestorAccounts = (bankName: BankName = DEFAULT_BANK) =>
@@ -24,13 +33,14 @@ export const useInvestorAccounts = (bankName: BankName = DEFAULT_BANK) =>
   });
 
 export const useInvestorPortfolio = (
-  accountId?: string,
+  request?: PortfolioRequest,
   bankName: BankName = DEFAULT_BANK,
 ) =>
   useQuery({
-    enabled: Boolean(accountId),
-    queryFn: () => investorApi.portfolio(bankName, accountId ?? ''),
-    queryKey: investorQueryKeys.portfolio(bankName, accountId),
+    enabled: Boolean(request),
+    placeholderData: request ? keepPreviousData : undefined,
+    queryFn: () => investorApi.portfolio(bankName, request as PortfolioRequest),
+    queryKey: investorQueryKeys.portfolio(bankName, request),
     staleTime: 30_000,
   });
 
@@ -39,7 +49,8 @@ export const useInvestorOperations = (
   bankName: BankName = DEFAULT_BANK,
 ) =>
   useQuery({
-    enabled: Boolean(request?.accountId),
+    enabled: Boolean(request),
+    placeholderData: request ? keepPreviousData : undefined,
     queryFn: () => investorApi.operations(bankName, request as OperationsRequest),
     queryKey: investorQueryKeys.operations(bankName, request),
     staleTime: 30_000,
@@ -50,7 +61,8 @@ export const useInvestorAnalytics = (
   bankName: BankName = DEFAULT_BANK,
 ) =>
   useQuery({
-    enabled: Boolean(request?.accountId),
+    enabled: Boolean(request),
+    placeholderData: request ? keepPreviousData : undefined,
     queryFn: () => investorApi.analytics(bankName, request as AnalyticsRequest),
     queryKey: investorQueryKeys.analytics(bankName, request as AnalyticsRequest),
     staleTime: 60_000,

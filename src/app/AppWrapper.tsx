@@ -1,5 +1,6 @@
 import { createBrowserRouter, RouterProvider } from 'react-router';
 
+import { AuthProvider } from 'features/auth';
 import { QueryClientProvider } from './providers/QueryClientProvider';
 import AppRoutes from './routes';
 
@@ -10,7 +11,9 @@ const router = createBrowserRouter(AppRoutes, { basename });
 function AppWrapper() {
   return (
     <QueryClientProvider>
-      <RouterProvider router={router} />
+      <AuthProvider>
+        <RouterProvider router={router} />
+      </AuthProvider>
     </QueryClientProvider>
   );
 }

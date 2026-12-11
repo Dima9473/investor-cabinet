@@ -3,14 +3,17 @@
   "private": true,
   "version": "0.0.0",
   "type": "module",
-  "homepage": "https://dima9473.github.io/investor-cabinet/",
+  "packageManager": "pnpm@10.32.1",
+  "engines": {
+    "node": "22.x"
+  },
   "scripts": {
     "dev": "vite",
     "build": "eslint . && tsc -b && vite build",
     "lint": "eslint .",
+    "test:finance": "node --experimental-strip-types --test tests/calculators.test.ts tests/report-history.test.ts",
     "lint:fix": "eslint --fix .",
     "preview": "vite preview",
-    "deploy": "VITE_BASE_PATH=/investor-cabinet/ npm run build && cp dist/index.html dist/404.html && gh-pages -d dist",
     "prepare": "husky",
     "docker:build": "docker-compose build",
     "docker:up": "docker-compose up",
@@ -20,8 +23,8 @@
     "@tanstack/react-query": "^5.67.2",
     "react": "^19.0.0",
     "react-dom": "^19.0.0",
-    "react-router": "^7.2.0",
-    "zod": "^3.24.2"
+    "react-router": "^7.18.7",
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "@eslint/js": "^9.21.0",
@@ -36,7 +39,6 @@
     "eslint-plugin-react-hooks": "^5.1.0",
     "eslint-plugin-react-refresh": "^0.4.19",
     "eslint-plugin-simple-import-sort": "^12.1.1",
-    "gh-pages": "^6.3.0",
     "globals": "^15.15.0",
     "husky": "^9.1.7",
     "prettier": "^3.5.3",
