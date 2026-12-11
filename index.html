@@ -10,21 +10,7 @@
     content="Read-only кабинет инвестора: портфель, операции и аналитика"
   />
   <meta name="theme-color" content="#0d1219" />
-  <script>
-    (() => {
-      try {
-        const stored = localStorage.getItem('data-theme');
-        const theme = stored === 'dark' || stored === 'light'
-          ? stored
-          : matchMedia('(prefers-color-scheme: dark)').matches
-            ? 'dark'
-            : 'light';
-        document.documentElement.dataset.theme = theme;
-      } catch {
-        document.documentElement.dataset.theme = 'dark';
-      }
-    })();
-  </script>
+  <script src="%BASE_URL%theme-init.js"></script>
   <title>Кабинет инвестора</title>
 </head>
 

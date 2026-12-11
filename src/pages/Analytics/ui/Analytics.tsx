@@ -3,14 +3,17 @@ import { useMemo, useState } from 'react';
 
 import { useInvestorAnalytics } from 'shared/api/investor';
 import {
+  amountClassName,
   formatCompactMoney,
   formatPercent,
   moneyToApproximateNumber,
+  moneyToNano,
 } from 'shared/lib/formatInvestor';
 import { Card } from 'shared/ui/Card';
 import { EmptyState } from 'shared/ui/EmptyState';
 import { Icon } from 'shared/ui/Icon';
 import { Skeleton } from 'shared/ui/Skeleton';
+import { PeriodIncome } from 'widgets/PeriodIncome/PeriodIncome';
 import { PortfolioChart } from 'widgets/PortfolioChart';
 
 type Period = '1m' | '6m' | '1y';
@@ -33,11 +36,11 @@ const instrumentKindLabels = {
 } as const;
 
 export const Analytics = () => {
-  const { accountId, accountsError, accountsLoading, refetchAccounts } =
+  const { accountId, accounts, accountSelection, accountsError, accountsLoading, refetchAccounts } =
     useInvestorLayout();
   const [period, setPeriod] = useState<Period>('1m');
   const request = useMemo(() => {
-    if (!accountId) {
+    if (!accountSelection) {
       return undefined;
     }
 
@@ -46,12 +49,12 @@ export const Analytics = () => {
     from.setDate(from.getDate() - periodDays[period]);
 
     return {
-      accountId,
+      ...accountSelection,
       from: from.toISOString(),
       interval: period === '1m' ? ('day' as const) : ('week' as const),
       to: to.toISOString(),
     };
-  }, [accountId, period]);
+  }, [accountSelection, period]);
   const query = useInvestorAnalytics(request);
 
   if (accountsLoading || (accountId && query.isPending)) {
@@ -111,10 +114,17 @@ export const Analytics = () => {
 
   return (
     <div className="analytics-page">
+      <div className="analytics-period-income">
+        <PeriodIncome
+          accountLabel={data.scope === 'account' ? accounts.find((account) => account.id === data.accountId)?.name ?? 'Выбранный счёт' : 'Все счета'}
+          data={data.periodIncome}
+          updating={query.isFetching}
+        />
+      </div>
       <Card className="analytics-chart-card">
         <div className="card-heading card-heading--wrap">
           <div>
-            <span>Доходность портфеля</span>
+            <span>Оценка текущего состава</span>
             <small>Оценка текущего состава по историческим котировкам</small>
           </div>
           <div aria-label="Период аналитики" className="segmented-control" role="group">
@@ -138,8 +148,12 @@ export const Analytics = () => {
           </div>
         </div>
         <div className="chart-summary">
-          <strong>{formatCompactMoney(latest?.absoluteReturn)}</strong>
-          <span className="trend-badge">
+          <strong className={amountClassName(moneyToNano(latest?.absoluteReturn))}>
+            {formatCompactMoney(latest?.absoluteReturn)}
+          </strong>
+          <span
+            className={`trend-badge ${amountClassName(latest?.returnPercent ?? 0) ?? ''}`}
+          >
             {formatPercent(latest?.returnPercent, true)}
           </span>
         </div>

@@ -7,6 +7,8 @@ export type IconName =
   | 'book'
   | 'briefcase'
   | 'calendar'
+  | 'calculator'
+  | 'compare'
   | 'chevronDown'
   | 'chevronLeft'
   | 'chevronRight'
@@ -17,6 +19,7 @@ export type IconName =
   | 'history'
   | 'info'
   | 'landmark'
+  | 'logout'
   | 'moon'
   | 'operations'
   | 'portfolio'
@@ -29,6 +32,8 @@ export type IconName =
   | 'wallet';
 
 const paths: Record<IconName, ReactNode> = {
+  calculator: <><rect x="5" y="2" width="14" height="20" rx="2" /><path d="M8 6h8M8 11h1m6 0h1m-8 4h1m6 0h1m-8 4h1m6 0h1" /></>,
+  compare: <><path d="M8 3H4v18h4M16 3h4v18h-4M7 9h10m-3-3 3 3-3 3M17 16H7m3-3-3 3 3 3" /></>,
   analytics: (
     <>
       <path d="M3 3v18h18" />
@@ -108,6 +113,12 @@ const paths: Record<IconName, ReactNode> = {
   landmark: (
     <>
       <path d="m3 10 9-7 9 7M5 10h14M5 21h14M7 10v11M12 10v11M17 10v11" />
+    </>
+  ),
+  logout: (
+    <>
+      <path d="M10 17l5-5-5-5M15 12H3" />
+      <path d="M14 3h5a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-5" />
     </>
   ),
   moon: <path d="M21 12.8A9 9 0 1 1 11.2 3 7 7 0 0 0 21 12.8Z" />,

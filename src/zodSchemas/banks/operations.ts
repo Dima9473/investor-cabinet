@@ -5,7 +5,7 @@ import { OperationSchema } from './operation';
 export const OperationsSchema = z.object({
   accountId: z
     .string({
-      required_error: 'AccountId is required',
+      error: (issue) => (issue.input === undefined ? 'AccountId is required' : undefined),
     })
     .trim()
     .min(1, 'AccountId cannot be empty'),
